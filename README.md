@@ -79,7 +79,8 @@ If you find yourself in a situation where you are tweaking or developing Forest 
 # Note that you have to reload the module containing your target function, and that further
 # imports won't cascade, only the target _file_ will be reloaded.
 import importlib
-importlib.reload("forest.jasmine.traj2stats")
+from forest.jasmine import traj2stats
+importlib.reload(traj2stats)
 ```
 
 You can also try Jupyter Notebook's `%autoreload` magic command. This should watch files for changes.
@@ -120,29 +121,48 @@ Output: typically summary files
 
 ## Trying Out Forest
 
-To quickly try out Forest, adapt the filepaths in the code below. You may want to use Jupyter Notebook, in which case you may want to separate this code into multiple cells.  This simple example is a walkthrough of how to generate synthetic data, impute GPS trajectories, and generate summary metrics for both GPS and call/text logs.
+This walkthrough is split in two parts. Part 1 runs as-is with no account or API key: it generates synthetic call/text logs with **bonsai** and summarizes them with **willow**. Part 2 adds synthetic GPS data and GPS summary metrics (**jasmine**); only that part needs an [OpenRouteService](https://openrouteservice.org/) API key, because bonsai routes the simulated trajectories over the road network. You may want to use Jupyter Notebook, in which case you may want to separate this code into multiple cells.
+
+### Part 1: call/text logs (no API key needed)
+
+```python
+from forest.bonsai.simulate_log_data import sim_log_data
+from forest.constants import Frequency
+from forest.willow.log_stats import log_stats_main
+
+# Since we don't have any smartphone data (yet) we can generate fake data.
+# These folders are created for you; change them if you like.
+path_to_synthetic_log_data = "forest-demo/synthetic-logs"
+path_to_log_summary = "forest-demo/log-summary"
+
+# Generate synthetic call and text logs
+sim_log_data(path_to_synthetic_log_data)
+
+# Generate daily summary metrics for the call/text logs.
+# The synthetic logs are timestamped in the America/New_York time zone.
+log_stats_main(
+    path_to_synthetic_log_data,
+    path_to_log_summary,
+    "America/New_York",
+    Frequency.DAILY,
+)
+# Daily summaries are now in forest-demo/log-summary/daily/
+```
+
+### Part 2: GPS trajectories (OpenRouteService API key required)
 
 Forest makes use of the OpenRouteService API from [https://openrouteservice.org/](https://openrouteservice.org/). To run the code below you will need to generate a key. If you do not have an account the easiest option is to use your GitHub account to sign in.  The service is free and open source.
 
 ```python
-# We use the Python datetime library and these 4 Forest Trees.
 from datetime import date
-from forest.bonsai.simulate_log_data import sim_log_data
 from forest.bonsai.simulate_gps_data import sim_gps_data, gps_to_csv
 from forest.constants import Frequency
-from forest.jasmine.traj2stats import Frequency, gps_stats_main
-from forest.willow.log_stats import log_stats_main
+from forest.jasmine.traj2stats import gps_stats_main
 
-# Since we don't have any smartphone data (yet) we can generate fake data
-path_to_synthetic_gps_data = "ENTER/PATH1/HERE"
-path_to_synthetic_log_data = "ENTER/PATH2/HERE"
-path_to_gps_summary = "ENTER/PATH/TO/DESIRED/OUTPUT/FOLDER1/HERE"
-path_to_log_summary = "ENTER/PATH/TO/DESIRED/OUTPUT/FOLDER2/HERE"
+path_to_synthetic_gps_data = "forest-demo/synthetic-gps"
+path_to_gps_summary = "forest-demo/gps-summary"
 
-# Generate call and text logs
-sim_log_data(path_to_synthetic_log_data)
-
-# To generate synthetic GPS data and communication logs data as csv files
+# To generate synthetic GPS data as csv files
 # define these  parameters for generating the data
 # Location data is collected intermittently on The Beiwe Platform, e.g. you have an
 # on-cycle of 3 minutes, followed by an off-cycle of 12 minutes.
@@ -259,21 +279,6 @@ gps_stats_main(
     osm_tags = osm_tags,
 )
 
-# 4) Generate daily summary metrics for call/text logs
-logs_frequencies = Frequency.DAILY
-logs_time_start = None
-logs_time_end = None
-participant_ids = None
-
-log_stats_main(
-    path_to_synthetic_log_data,
-    path_to_log_summary,
-    tz_str,
-    logs_frequencies,
-    logs_time_start,
-    logs_time_end,
-    participant_ids
-)
 ```
 
 ## More info
