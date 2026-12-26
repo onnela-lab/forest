@@ -553,7 +553,7 @@ def log_stats_main(
                     beiwe_id,
                     f"{output_folder}/{freq.name.lower()}",
                     study_folder,
-                    frequency,
+                    freq,
                     tz_str,
                     time_start,
                     time_end

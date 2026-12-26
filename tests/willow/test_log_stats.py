@@ -5,9 +5,9 @@ Original author: Zachary Clement
 import numpy as np
 import pandas as pd
 
-from forest.constants import Frequency
+from forest.constants import CALLS_COLS, TEXTS_COLS, Frequency
 from forest.willow.log_stats import (comm_logs_summaries, get_call_reciprocity,
-    get_mean_responsiveness)
+    get_mean_responsiveness, log_stats_main)
 
 
 STAMP_START = 1453837206
@@ -146,3 +146,32 @@ def test_sent_before_received_filtered_out():
     # no pairs left
     result = get_mean_responsiveness(df, "direction", ["received"], ["sent"])
     assert pd.isna(result)
+
+
+def write_comm_logs(participant_folder):
+    calls = {
+        "2024-03-05 15_00_00.csv": [[1709651400000, "-", "AAA", "Incoming Call", 120]],
+        "2024-03-06 18_00_00.csv": [[1709748600000, "-", "BBB", "Outgoing Call", 300]],
+    }
+    texts = {
+        "2024-03-05 16_00_00.csv": [[1709654400000, "-", "AAA", "received SMS", 20, 1709654400000]],
+        "2024-03-06 20_00_00.csv": [[1709755200000, "-", "BBB", "sent SMS", 12, 1709755200000]],
+    }
+    for stream, files, columns in [("calls", calls, CALLS_COLS), ("texts", texts, TEXTS_COLS)]:
+        folder = participant_folder / stream
+        folder.mkdir(parents=True)
+        for name, rows in files.items():
+            pd.DataFrame(rows, columns=columns).to_csv(folder / name, index=False)
+
+
+def test_log_stats_main_hourly_and_daily(tmp_path):
+    study_folder = tmp_path / "study"
+    write_comm_logs(study_folder / "user_1")
+    for frequency in [Frequency.HOURLY, Frequency.DAILY, Frequency.HOURLY_AND_DAILY]:
+        log_stats_main(str(study_folder), str(tmp_path / frequency.name), TZ_STR, frequency)
+
+    for name in ["hourly", "daily"]:
+        both = tmp_path / "HOURLY_AND_DAILY" / name / "user_1.csv"
+        assert both.exists()
+        alone = tmp_path / name.upper() / name / "user_1.csv"
+        pd.testing.assert_frame_equal(pd.read_csv(both), pd.read_csv(alone))
